@@ -26,3 +26,6 @@ data/database/*.db-shm
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Downloaded raw dataset
+data/raw/*.csv

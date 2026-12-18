@@ -1,0 +1,4 @@
+# Python 3.14.4
+# This project currently uses only the Python standard library.
+# Testing: unittest
+# Database: sqlite3
