@@ -1,7 +1,6 @@
 """Customer churn data engineering command-line interface."""
 
 import argparse
-import csv
 import json
 import sqlite3
 from contextlib import closing
@@ -24,10 +23,9 @@ from src.database import (
 )
 
 from src.business_analysis import (
-    load_queries,
     run_business_analysis,
+    verify_query_exports,
 )
-
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -50,6 +48,14 @@ BUSINESS_QUERIES_PATH = (
 )
 
 SQL_OUTPUT_DIR = BASE_DIR / "outputs" / "sql"
+
+SUPPLEMENTAL_QUERIES_PATH = (
+    BASE_DIR / "sql" / "supplemental_queries.sql"
+)
+
+SUPPLEMENTAL_OUTPUT_DIR = (
+    SQL_OUTPUT_DIR / "supplemental"
+)
 
 
 def prepare_source(
@@ -168,8 +174,10 @@ def analyze_pipeline(
     database_path: Path = DATABASE_PATH,
     query_path: Path = BUSINESS_QUERIES_PATH,
     output_dir: Path = SQL_OUTPUT_DIR,
+    supplemental_path: Path = SUPPLEMENTAL_QUERIES_PATH,
+    supplemental_output_dir: Path = SUPPLEMENTAL_OUTPUT_DIR,
 ) -> dict:
-    """Execute business queries without modifying the database."""
+    """Execute assigned and supplemental SQL business queries."""
 
     print("\n[ANALYZE] Starting SQL business analysis")
 
@@ -179,19 +187,34 @@ def analyze_pipeline(
             "Database not found. Run --ingest first."
         )
 
-    results = run_business_analysis(
+    assigned_results = run_business_analysis(
         database_path,
         query_path,
         output_dir,
     )
 
+    supplemental_results = run_business_analysis(
+        database_path,
+        supplemental_path,
+        supplemental_output_dir,
+        expected_count=3,
+        prefix="supplemental",
+    )
+
     print(
-        f"Total SQL queries executed: {len(results)}"
+        f"Assigned SQL queries: {len(assigned_results)}"
+    )
+
+    print(
+        f"Supplemental SQL queries: {len(supplemental_results)}"
     )
 
     print("[ANALYZE] Completed successfully")
 
-    return results
+    return {
+        "assigned": assigned_results,
+        "supplemental": supplemental_results,
+    }
 
 
 def verify_pipeline(
@@ -200,6 +223,8 @@ def verify_pipeline(
     report_path: Path = REPORT_PATH,
     query_path: Path = BUSINESS_QUERIES_PATH,
     output_dir: Path = SQL_OUTPUT_DIR,
+    supplemental_path: Path = SUPPLEMENTAL_QUERIES_PATH,
+    supplemental_output_dir: Path = SUPPLEMENTAL_OUTPUT_DIR,
 ) -> dict:
     """Verify existing artifacts without modifying them."""
 
@@ -244,25 +269,6 @@ def verify_pipeline(
     database_uri = (
         database_path.resolve().as_uri() + "?mode=ro"
     )
-
-    queries = load_queries(query_path)
-
-    expected_files = {
-        f"{name}.csv"
-        for name in queries
-    }
-
-    actual_files = {
-        path.name
-        for path in output_dir.glob("query_*.csv")
-    }
-
-    if actual_files != expected_files:
-
-        raise RuntimeError(
-            "SQL report files are missing or unexpected. "
-            "Run --analyze."
-        )
 
     with closing(
         sqlite3.connect(
@@ -345,48 +351,21 @@ def verify_pipeline(
 
         print("PASS: Exact raw customer values preserved")
 
-        # Compare existing SQL CSV reports with fresh read-only results.
-        for query_name, sql in queries.items():
+        # Verify all assigned SQL report exports.
+        verified_assigned = verify_query_exports(
+            connection,
+            query_path,
+            output_dir,
+        )
 
-            cursor = connection.execute(sql)
-
-            headers = [
-                column[0]
-                for column in cursor.description
-            ]
-
-            expected_rows = [headers]
-
-            for row in cursor.fetchall():
-
-                expected_rows.append([
-                    "" if value is None else str(value)
-                    for value in row
-                ])
-
-            output_path = (
-                output_dir / f"{query_name}.csv"
-            )
-
-            with output_path.open(
-                "r",
-                encoding="utf-8",
-                newline="",
-            ) as file:
-
-                actual_rows = list(
-                    csv.reader(file)
-                )
-
-            if actual_rows != expected_rows:
-
-                raise RuntimeError(
-                    f"SQL report mismatch: {query_name}"
-                )
-
-            print(
-                f"PASS: {query_name}.csv"
-            )
+        # Verify all supplemental SQL report exports.
+        verified_supplemental = verify_query_exports(
+            connection,
+            supplemental_path,
+            supplemental_output_dir,
+            expected_count=3,
+            prefix="supplemental",
+        )
 
     summary = get_database_summary(
         database_path
@@ -412,7 +391,8 @@ def verify_pipeline(
 
     print("PASS: Customer count and uniqueness")
     print(f"Verified records: {summary['total_customers']}")
-    print(f"Verified SQL queries: {len(queries)}")
+    print(f"Verified assigned SQL queries: {verified_assigned}")
+    print(f"Verified supplemental SQL queries: {verified_supplemental}")
 
     print("[VERIFY] All existing artifacts passed")
 

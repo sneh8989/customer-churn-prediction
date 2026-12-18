@@ -123,7 +123,7 @@ class TestBusinessAnalysis(unittest.TestCase):
             self.output_dir,
         )
 
-        path = self.output_dir / "query_01.csv"
+        path = self.output_dir / "query_03.csv"
 
         with path.open(
             encoding="utf-8",
@@ -197,7 +197,7 @@ class TestBusinessAnalysis(unittest.TestCase):
         self.assertEqual(len(results), 10)
 
         with (
-            self.output_dir / "query_01.csv"
+            self.output_dir / "query_03.csv"
         ).open(encoding="utf-8", newline="") as file:
 
             result = next(csv.DictReader(file))
