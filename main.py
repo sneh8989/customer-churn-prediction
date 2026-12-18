@@ -8,6 +8,11 @@ from src.data_loader import (
     verify_source_integrity,
 )
 from src.data_validator import validate_data
+from src.database import (
+    initialize_database,
+    ingest_customers,
+    get_database_summary,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -20,31 +25,37 @@ REPORT_PATH = (
     BASE_DIR / "outputs" / "data_quality_report.json"
 )
 
+DATABASE_PATH = (
+    BASE_DIR / "data" / "database" / "customers.db"
+)
+
+SCHEMA_PATH = BASE_DIR / "sql" / "schema.sql"
+
 
 def main() -> None:
-    """Execute the data loading and validation pipeline."""
+    """Execute the customer churn data pipeline."""
 
     print("=" * 60)
     print("CUSTOMER CHURN PREDICTION")
     print("AIML-006: Data Engineering Pipeline")
     print("=" * 60)
 
-    # Step 1: Verify dataset integrity.
+    # Step 1: Verify source integrity.
     original_hash = verify_source_integrity(DATASET_PATH)
 
-    print("\n[1/4] Dataset integrity: PASS")
+    print("\n[1/6] Dataset integrity: PASS")
     print(f"SHA-256: {original_hash}")
 
-    # Step 2: Load raw dataset.
+    # Step 2: Load dataset.
     records = load_data(DATASET_PATH)
 
-    print("\n[2/4] Dataset loaded successfully")
+    print("\n[2/6] Dataset loaded successfully")
     print(f"Total records: {len(records)}")
 
-    # Step 3: Validate records.
+    # Step 3: Validate dataset.
     valid_records, report = validate_data(records)
 
-    print("\n[3/4] Data validation completed")
+    print("\n[3/6] Data validation completed")
     print(f"Valid records: {len(valid_records)}")
     print(f"Rejected records: {report['rejected_records']}")
     print(f"Duplicate IDs: {report['duplicate_id_count']}")
@@ -55,7 +66,7 @@ def main() -> None:
         if count > 0:
             print(f"  {column}: {count}")
 
-    # Confirm the source remained unchanged.
+    # Step 4: Generate quality report.
     final_hash = verify_source_integrity(DATASET_PATH)
 
     report["raw_dataset_modified"] = (
@@ -64,7 +75,6 @@ def main() -> None:
 
     report["source_sha256"] = original_hash
 
-    # Step 4: Save quality report.
     REPORT_PATH.parent.mkdir(
         parents=True,
         exist_ok=True,
@@ -73,10 +83,34 @@ def main() -> None:
     with REPORT_PATH.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=4)
 
-    print("\n[4/4] Data quality report generated")
+    print("\n[4/6] Data quality report generated")
     print(f"Report: {REPORT_PATH.relative_to(BASE_DIR)}")
     print(f"Data quality score: {report['data_quality_score']}%")
-    print(f"Raw dataset modified: {report['raw_dataset_modified']}")
+
+    # Step 5: Initialize SQLite.
+    initialize_database(
+        DATABASE_PATH,
+        SCHEMA_PATH,
+    )
+
+    print("\n[5/6] SQLite database initialized")
+    print(f"Database: {DATABASE_PATH.relative_to(BASE_DIR)}")
+
+    # Step 6: Ingest validated records.
+    inserted_records = ingest_customers(
+        DATABASE_PATH,
+        valid_records,
+    )
+
+    summary = get_database_summary(DATABASE_PATH)
+
+    print("\n[6/6] Database ingestion completed")
+    print(f"Imported records: {inserted_records}")
+    print(f"Total customers: {summary['total_customers']}")
+    print(f"Unique customers: {summary['unique_customers']}")
+    print(f"Churned customers: {summary['churned_customers']}")
+    print(f"Retained customers: {summary['retained_customers']}")
+    print(f"NULL TotalCharges: {summary['missing_total_charges']}")
 
     print("\n" + "=" * 60)
     print("PIPELINE COMPLETED SUCCESSFULLY")
