@@ -2,59 +2,48 @@
 
 ## Overview
 
-The dataset contains 21 columns representing customer demographics, subscription services, account information, billing details and churn status.
+IBM Telco Customer Churn contains 7,043 customer observations and 21 columns. The CSV is loaded into a Pandas string DataFrame. SQLite customers_raw stores the original accepted fields as TEXT, including whitespace-only TotalCharges; the schema permits an actual null for TotalCharges only under the documented zero-tenure rule.
 
-## Column Definitions
+## Column Definitions and Types
 
-| Column | Logical Data Type | Description | Expected Values |
+| Column | Logical type | Raw SQLite staging type | Expected values or description |
 |---|---|---|---|
-| customerID | String | Unique customer identifier | Unique non-empty ID |
-| gender | Categorical | Customer gender recorded in the dataset | Male, Female |
-| SeniorCitizen | Integer | Senior citizen indicator | 0, 1 |
-| Partner | Categorical | Whether the customer has a partner | Yes, No |
-| Dependents | Categorical | Whether the customer has dependents | Yes, No |
-| tenure | Integer | Length of customer relationship in months | Non-negative integer |
-| PhoneService | Categorical | Phone service subscription | Yes, No |
-| MultipleLines | Categorical | Multiple telephone lines | Yes, No, No phone service |
-| InternetService | Categorical | Internet service subscription type | DSL, Fiber optic, No |
-| OnlineSecurity | Categorical | Online security service | Yes, No, No internet service |
-| OnlineBackup | Categorical | Online backup service | Yes, No, No internet service |
-| DeviceProtection | Categorical | Device protection service | Yes, No, No internet service |
-| TechSupport | Categorical | Technical support service | Yes, No, No internet service |
-| StreamingTV | Categorical | Television streaming service | Yes, No, No internet service |
-| StreamingMovies | Categorical | Movie streaming service | Yes, No, No internet service |
-| Contract | Categorical | Customer contract duration | Month-to-month, One year, Two year |
-| PaperlessBilling | Categorical | Paperless billing indicator | Yes, No |
-| PaymentMethod | Categorical | Customer payment mechanism | Electronic check, Mailed check, Bank transfer (automatic), Credit card (automatic) |
-| MonthlyCharges | Float | Customer's monthly service charges | Non-negative decimal |
-| TotalCharges | Float | Total accumulated customer charges | Non-negative decimal or missing |
-| Churn | Categorical | Whether the customer churned | Yes, No |
+| customerID | Identifier | TEXT | Unique non-empty customer identifier |
+| gender | Categorical | TEXT | Male, Female |
+| SeniorCitizen | Binary integer | TEXT | 0, 1 |
+| Partner | Categorical | TEXT | Yes, No |
+| Dependents | Categorical | TEXT | Yes, No |
+| tenure | Integer | TEXT | Non-negative months with the provider |
+| PhoneService | Categorical | TEXT | Yes, No |
+| MultipleLines | Categorical | TEXT | Yes, No, No phone service |
+| InternetService | Categorical | TEXT | DSL, Fiber optic, No |
+| OnlineSecurity | Categorical | TEXT | Yes, No, No internet service |
+| OnlineBackup | Categorical | TEXT | Yes, No, No internet service |
+| DeviceProtection | Categorical | TEXT | Yes, No, No internet service |
+| TechSupport | Categorical | TEXT | Yes, No, No internet service |
+| StreamingTV | Categorical | TEXT | Yes, No, No internet service |
+| StreamingMovies | Categorical | TEXT | Yes, No, No internet service |
+| Contract | Categorical | TEXT | Month-to-month, One year, Two year |
+| PaperlessBilling | Categorical | TEXT | Yes, No |
+| PaymentMethod | Categorical | TEXT | Electronic check, Mailed check, Bank transfer (automatic), Credit card (automatic) |
+| MonthlyCharges | Decimal | TEXT | Finite non-negative monthly charge amount |
+| TotalCharges | Decimal-like raw text | TEXT (nullable) | Finite non-negative accumulated charge amount or missing under the zero-tenure rule |
+| Churn | Binary categorical target | TEXT | Yes = churned; No = retained |
 
-## Column Classification
+## Analytical View
 
-- Identifier: customerID
-- Demographic attributes: 4
-- Subscription service attributes: 9
-- Account and billing attributes: 6
-- Target variable: Churn
+The customers view reads customers_raw. SeniorCitizen and tenure are cast to INTEGER; MonthlyCharges is cast to REAL; categorical values and customer identifiers are trimmed for consistent grouping. TotalCharges is returned unchanged as raw text (or actual null, if supplied). These query-time expressions do not rewrite staged values.
 
-## Data Validation Rules
+## Data Quality Definitions
 
-1. Customer IDs must be non-empty and unique.
-2. All expected columns must be present.
-3. Numeric values must be convertible to their expected types.
-4. Tenure and charges must not be negative.
-5. Categorical values must belong to their expected domains.
-6. Missing values must be identified and reported.
-7. The target variable must contain only Yes or No.
+- Null value: actual missing value, e.g. pandas NA, distinct from an empty string.
+- Blank value: empty or whitespace-only string.
+- Duplicate row: a repeated complete record.
+- Duplicate customer ID: a repeated customer identifier, checked separately from duplicate rows.
+- Record acceptance rate: accepted records divided by total records, multiplied by 100. It is not a claim that all cells are populated.
 
-## Target Variable
+## Validation and Data Preservation
 
-Churn represents the historical customer departure status.
+Required fields must be present and non-empty. Customer IDs must be unique among accepted records. Numeric values must be finite and non-negative; SeniorCitizen must be 0 or 1. Categorical values must be within their documented domains. A missing TotalCharges is allowed only for zero tenure.
 
-- Yes: Churned customer
-- No: Non-churned customer
-
-## Data Handling
-
-All cleaning and type conversions must be performed without overwriting the original raw dataset.
+Original source text is preserved in raw staging. No permanent imputation, deletion of otherwise valid rows or numerical conversion of TotalCharges is performed during AIML-006. Permanent cleaning is scheduled for AIML-007.
