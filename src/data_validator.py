@@ -3,6 +3,10 @@
 import math
 from collections import Counter
 
+import pandas as pd
+
+from src.independent_practice import find_blank_values
+
 from src.data_loader import EXPECTED_COLUMNS
 
 
@@ -44,9 +48,15 @@ CATEGORICAL_COLUMNS = {
 
 
 def is_missing(value) -> bool:
-    """Check whether a value is missing or blank."""
+    """Detect actual null values and blank strings."""
 
-    return value is None or str(value).strip() == ""
+    if pd.isna(value):
+        return True
+
+    if isinstance(value, str):
+        return value.strip() == ""
+
+    return False
 
 
 def count_missing_values(records: list[dict]) -> dict:
@@ -291,3 +301,92 @@ def validate_data(records: list[dict]) -> tuple[list[dict], dict]:
     }
 
     return valid_records, report
+
+def validate_dataframe(
+    dataframe: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict]:
+    """Validate a DataFrame while preserving raw accepted values."""
+
+    if list(dataframe.columns) != list(EXPECTED_COLUMNS):
+
+        raise ValueError(
+            "DataFrame schema does not match expected columns."
+        )
+
+    # Count actual null values.
+    null_values = {
+        column: int(count)
+        for column, count in dataframe.isna().sum().items()
+    }
+
+    # Count empty and whitespace-only strings.
+    blank_values = find_blank_values(dataframe)
+
+    # Count completely identical duplicate rows.
+    duplicate_row_count = int(
+        dataframe.duplicated().sum()
+    )
+
+    # Convert records for the existing validation rules.
+    records = dataframe.to_dict(orient="records")
+
+    validated_records, report = validate_data(records)
+
+    # Identify rejected row positions.
+    rejected_positions = {
+        item["csv_row"] - 2
+        for item in report["rejected_record_details"]
+    }
+
+    accepted_positions = [
+        position
+        for position in range(len(dataframe))
+        if position not in rejected_positions
+    ]
+
+    # Preserve the original accepted values.
+    raw_valid_dataframe = dataframe.iloc[
+        accepted_positions
+    ].copy(deep=True)
+
+    if len(raw_valid_dataframe) != len(validated_records):
+
+        raise RuntimeError(
+            "Validated record count mismatch."
+        )
+
+    # Ensure rejected customer IDs can be serialized to JSON.
+    for item in report["rejected_record_details"]:
+
+        if is_missing(item["customer_id"]):
+
+            item["customer_id"] = None
+
+    # Add enhanced data quality statistics.
+    report["blank_values"] = blank_values
+
+    report["null_values"] = null_values
+
+    report["duplicate_row_count"] = duplicate_row_count
+
+    report["duplicate_id_occurrence_count"] = sum(
+        count - 1
+        for count in report["duplicate_customer_ids"].values()
+    )
+
+    report["total_blank_values"] = sum(
+        blank_values.values()
+    )
+
+    report["total_null_values"] = sum(
+        null_values.values()
+    )
+
+    # Replace the misleading data quality score terminology.
+    report["record_acceptance_rate_pct"] = report.pop(
+        "data_quality_score"
+    )
+
+    report["raw_values_preserved"] = True
+
+    return raw_valid_dataframe, report
