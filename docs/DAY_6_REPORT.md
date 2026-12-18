@@ -1,8 +1,8 @@
 # AIML-006 — Day 6 Report (Corrective Revision)
 
-**Project:** Customer Churn Prediction  
-**Date:** 18 December 2026  
-**Author:** Sneh Kheni
+- **Project:** Customer Churn Prediction
+- **Date:** 18 December 2026
+- **Author:** Sneh Kheni
 
 ## 1. Revision Scope
 

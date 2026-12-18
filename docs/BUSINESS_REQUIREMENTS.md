@@ -2,9 +2,9 @@
 
 ## 1. Project Overview
 
-**Project:** Customer Churn Prediction  
-**Domain:** Telecommunications  
-**Phase:** AIML-006 — Data Engineering and Business Analysis
+- **Project:** Customer Churn Prediction
+- **Domain:** Telecommunications
+- **Phase:** AIML-006 — Data Engineering and Business Analysis
 
 ## 2. Business Problem
 
