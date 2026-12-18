@@ -1,5 +1,4 @@
-charge_group,total_customers,churned_customers,churn_rate_pct
-Under 35,1731,188,10.86
-35 to under 65,1408,326,23.15
-65 to under 95,2596,933,35.94
-95+,1308,422,32.26
+internet_service,total_customers,churned_customers,churn_rate_pct
+Fiber optic,3096,1297,41.89
+DSL,2421,459,18.96
+No,1526,113,7.4

@@ -1,83 +1,85 @@
-CREATE TABLE IF NOT EXISTS customers (
+-- Raw customer staging table.
+-- All source values are stored as text.
+
+CREATE TABLE IF NOT EXISTS customers_raw (
     customerID TEXT PRIMARY KEY NOT NULL,
 
     gender TEXT NOT NULL
-        CHECK (gender IN ('Male', 'Female')),
+        CHECK (trim(gender) IN ('Male', 'Female')),
 
-    SeniorCitizen INTEGER NOT NULL
-        CHECK (SeniorCitizen IN (0, 1)),
+    SeniorCitizen TEXT NOT NULL
+        CHECK (trim(SeniorCitizen) IN ('0', '1')),
 
     Partner TEXT NOT NULL
-        CHECK (Partner IN ('Yes', 'No')),
+        CHECK (trim(Partner) IN ('Yes', 'No')),
 
     Dependents TEXT NOT NULL
-        CHECK (Dependents IN ('Yes', 'No')),
+        CHECK (trim(Dependents) IN ('Yes', 'No')),
 
-    tenure INTEGER NOT NULL
-        CHECK (tenure >= 0),
+    tenure TEXT NOT NULL,
 
     PhoneService TEXT NOT NULL
-        CHECK (PhoneService IN ('Yes', 'No')),
+        CHECK (trim(PhoneService) IN ('Yes', 'No')),
 
     MultipleLines TEXT NOT NULL
         CHECK (
-            MultipleLines IN (
+            trim(MultipleLines) IN (
                 'Yes', 'No', 'No phone service'
             )
         ),
 
     InternetService TEXT NOT NULL
         CHECK (
-            InternetService IN (
+            trim(InternetService) IN (
                 'DSL', 'Fiber optic', 'No'
             )
         ),
 
     OnlineSecurity TEXT NOT NULL
         CHECK (
-            OnlineSecurity IN (
+            trim(OnlineSecurity) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     OnlineBackup TEXT NOT NULL
         CHECK (
-            OnlineBackup IN (
+            trim(OnlineBackup) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     DeviceProtection TEXT NOT NULL
         CHECK (
-            DeviceProtection IN (
+            trim(DeviceProtection) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     TechSupport TEXT NOT NULL
         CHECK (
-            TechSupport IN (
+            trim(TechSupport) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     StreamingTV TEXT NOT NULL
         CHECK (
-            StreamingTV IN (
+            trim(StreamingTV) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     StreamingMovies TEXT NOT NULL
         CHECK (
-            StreamingMovies IN (
+            trim(StreamingMovies) IN (
                 'Yes', 'No', 'No internet service'
             )
         ),
 
     Contract TEXT NOT NULL
         CHECK (
-            Contract IN (
+            trim(Contract) IN (
                 'Month-to-month',
                 'One year',
                 'Two year'
@@ -85,11 +87,11 @@ CREATE TABLE IF NOT EXISTS customers (
         ),
 
     PaperlessBilling TEXT NOT NULL
-        CHECK (PaperlessBilling IN ('Yes', 'No')),
+        CHECK (trim(PaperlessBilling) IN ('Yes', 'No')),
 
     PaymentMethod TEXT NOT NULL
         CHECK (
-            PaymentMethod IN (
+            trim(PaymentMethod) IN (
                 'Electronic check',
                 'Mailed check',
                 'Bank transfer (automatic)',
@@ -97,26 +99,66 @@ CREATE TABLE IF NOT EXISTS customers (
             )
         ),
 
-    MonthlyCharges REAL NOT NULL
-        CHECK (MonthlyCharges >= 0),
+    MonthlyCharges TEXT NOT NULL,
 
-    TotalCharges REAL
-        CHECK (
-            TotalCharges IS NULL OR TotalCharges >= 0
-        ),
+    TotalCharges TEXT,
 
     Churn TEXT NOT NULL
-        CHECK (Churn IN ('Yes', 'No')),
+        CHECK (trim(Churn) IN ('Yes', 'No')),
 
     CHECK (length(trim(customerID)) > 0),
-    CHECK (TotalCharges IS NOT NULL OR tenure = 0)
+
+    CHECK (
+        (
+            TotalCharges IS NOT NULL
+            AND trim(TotalCharges) <> ''
+        )
+        OR CAST(trim(tenure) AS INTEGER) = 0
+    )
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS idx_customers_churn
-ON customers (Churn);
 
-CREATE INDEX IF NOT EXISTS idx_customers_contract
-ON customers (Contract);
+-- Prevent duplicate normalized customer identifiers.
 
-CREATE INDEX IF NOT EXISTS idx_customers_tenure
-ON customers (tenure);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_raw_customer_id
+ON customers_raw (trim(customerID));
+
+
+-- Analysis indexes.
+
+CREATE INDEX IF NOT EXISTS idx_raw_churn
+ON customers_raw (trim(Churn));
+
+CREATE INDEX IF NOT EXISTS idx_raw_contract
+ON customers_raw (trim(Contract));
+
+
+-- Analytical view.
+-- Numeric conversion happens only during querying.
+
+CREATE VIEW IF NOT EXISTS customers AS
+
+SELECT
+    trim(customerID) AS customerID,
+    trim(gender) AS gender,
+    CAST(SeniorCitizen AS INTEGER) AS SeniorCitizen,
+    trim(Partner) AS Partner,
+    trim(Dependents) AS Dependents,
+    CAST(tenure AS INTEGER) AS tenure,
+    trim(PhoneService) AS PhoneService,
+    trim(MultipleLines) AS MultipleLines,
+    trim(InternetService) AS InternetService,
+    trim(OnlineSecurity) AS OnlineSecurity,
+    trim(OnlineBackup) AS OnlineBackup,
+    trim(DeviceProtection) AS DeviceProtection,
+    trim(TechSupport) AS TechSupport,
+    trim(StreamingTV) AS StreamingTV,
+    trim(StreamingMovies) AS StreamingMovies,
+    trim(Contract) AS Contract,
+    trim(PaperlessBilling) AS PaperlessBilling,
+    trim(PaymentMethod) AS PaymentMethod,
+    CAST(MonthlyCharges AS REAL) AS MonthlyCharges,
+    TotalCharges,
+    trim(Churn) AS Churn
+
+FROM customers_raw;

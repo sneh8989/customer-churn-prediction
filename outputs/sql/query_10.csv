@@ -1,3 +1,11 @@
-churn_status,total_customers,total_monthly_charges,avg_monthly_charges
-Yes,1869,139130.85,74.44
-No,5174,316985.75,61.27
+customerID,Contract,MonthlyCharges,Churn
+8199-ZLLSA,One year,118.35,Yes
+2889-FPWRM,One year,117.8,Yes
+2302-ANTDP,Month-to-month,117.45,Yes
+9053-JZFKV,Two year,116.2,Yes
+1444-VVSGW,One year,115.65,Yes
+0201-OAMXR,One year,115.55,Yes
+4361-BKAXE,Month-to-month,114.5,Yes
+1555-DJEQW,Two year,114.2,Yes
+9158-VCTQB,Month-to-month,113.6,Yes
+7279-BUYWN,Month-to-month,113.2,Yes

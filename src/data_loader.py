@@ -4,6 +4,8 @@ import csv
 import hashlib
 from pathlib import Path
 
+import pandas as pd
+
 
 EXPECTED_SHA256 = (
     "16320c9c1ec72448db59aa0a26a0b95401046"
@@ -37,17 +39,24 @@ EXPECTED_COLUMNS = (
 
 def calculate_sha256(file_path: str | Path) -> str:
     """Return the SHA-256 checksum of a file."""
+
     path = Path(file_path)
 
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+
+        return hashlib.file_digest(
+            file,
+            "sha256",
+        ).hexdigest()
 
 
 def verify_source_integrity(file_path: str | Path) -> str:
-    """Verify that the original dataset has not been modified."""
+    """Verify that the original dataset is unchanged."""
+
     actual_hash = calculate_sha256(file_path)
 
     if actual_hash != EXPECTED_SHA256:
+
         raise ValueError(
             "Raw dataset integrity check failed."
         )
@@ -55,39 +64,100 @@ def verify_source_integrity(file_path: str | Path) -> str:
     return actual_hash
 
 
-def load_data(file_path: str | Path) -> list[dict[str, str]]:
-    """Load customer records without modifying the raw CSV."""
+def validate_csv_structure(file_path: str | Path) -> int:
+    """Verify CSV headers and row lengths before Pandas ingestion."""
+
     path = Path(file_path)
 
     if not path.is_file():
+
         raise FileNotFoundError(
             f"Dataset not found: {path}"
         )
 
-    records = []
+    row_count = 0
 
-    with path.open(
-        "r",
-        encoding="utf-8-sig",
-        newline="",
-    ) as file:
+    try:
 
-        reader = csv.reader(file, strict=True)
-        header = next(reader, None)
+        with path.open(
+            "r",
+            encoding="utf-8-sig",
+            newline="",
+        ) as file:
 
-        if header != list(EXPECTED_COLUMNS):
-            raise ValueError(
-                "Dataset schema does not match expected columns."
+            reader = csv.reader(
+                file,
+                strict=True,
             )
 
-        for row in reader:
-            if len(row) != len(EXPECTED_COLUMNS):
+            header = next(reader, None)
+
+            if header != list(EXPECTED_COLUMNS):
+
                 raise ValueError(
-                    f"Invalid column count at line {reader.line_num}"
+                    "Dataset schema does not match expected columns."
                 )
 
-            records.append(
-                dict(zip(EXPECTED_COLUMNS, row))
-            )
+            for row in reader:
 
-    return records
+                if len(row) != len(EXPECTED_COLUMNS):
+
+                    raise ValueError(
+                        f"Invalid column count at line {reader.line_num}"
+                    )
+
+                row_count += 1
+
+    except csv.Error as exc:
+
+        raise ValueError(
+            f"Malformed CSV file: {exc}"
+        ) from exc
+
+    return row_count
+
+
+def load_dataframe(
+    file_path: str | Path,
+) -> pd.DataFrame:
+    """Load raw customer records into a Pandas DataFrame."""
+
+    path = Path(file_path)
+
+    expected_rows = validate_csv_structure(path)
+
+    dataframe = pd.read_csv(
+        path,
+        encoding="utf-8-sig",
+        dtype="string",
+        keep_default_na=False,
+        na_filter=False,
+        skip_blank_lines=False,
+        on_bad_lines="error",
+    )
+
+    if list(dataframe.columns) != list(EXPECTED_COLUMNS):
+
+        raise ValueError(
+            "Unexpected DataFrame schema."
+        )
+
+    if len(dataframe) != expected_rows:
+
+        raise ValueError(
+            "CSV and DataFrame row counts do not match."
+        )
+
+    return dataframe
+
+
+def load_data(
+    file_path: str | Path,
+) -> list[dict[str, str]]:
+    """Provide backward compatibility for existing consumers."""
+
+    dataframe = load_dataframe(file_path)
+
+    return dataframe.to_dict(
+        orient="records"
+    )

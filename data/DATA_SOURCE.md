@@ -1,49 +1,41 @@
-# Dataset Source
+# Dataset Source and Integrity
 
-## Dataset Information
+## Source Information
 
 - Dataset: IBM Telco Customer Churn
 - Publisher: IBM
-- Format: CSV
-- Download Date: 18 December 2026
-- Expected Number of Records: 7,043
-- Expected Number of Columns: 21
-- Target Variable: Churn
-- Local Path: data/raw/telco_customer_churn.csv
-
-## Source
+- Download date: 18 December 2026
+- File format: CSV
+- Local path: data/raw/telco_customer_churn.csv
+- Expected records: 7,043
+- Expected columns: 21
+- Expected byte length: 970,457
+- Target label: Churn
 
 Repository:
 https://github.com/IBM/telco-customer-churn-on-icp4d
 
-Direct Download:
+Direct download:
 https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv
 
 ## Integrity Reference
 
-Expected file size: 970457 bytes
-
 Expected SHA-256:
 
+```text
 16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91
+```
 
-## Data Description
+The recorded downloaded file matched the checksum. The pipeline verifies it before ingestion and during read-only verification.
 
-The dataset represents historical customer information from a fictional telecommunications company, including demographic characteristics, subscribed services, account information, billing information and churn status.
+## Dataset Description
+
+The sample includes demographics, subscription services, billing/account information and churn status for customers of a fictional telecommunications provider. It is used here for education and descriptive analysis.
 
 ## Raw Data Preservation
 
-The original CSV is retained without modification. Data cleaning and validation are performed in memory before database ingestion.
+The original CSV is never overwritten or redistributed through Git. All columns are read as Pandas strings with automatic null conversion disabled, after explicit CSV structural checks. The accepted original field values are stored in the customers_raw SQLite table. Eleven whitespace-only TotalCharges values remain text and zero actual nulls were observed. The customers analytical view performs only query-time conversion of fields required by analysis.
 
-## Intended Usage
+## Limitations
 
-Educational data engineering, business analytics and future machine learning development.
-
-The raw CSV is downloaded locally from the original publisher rather than redistributed through this project repository.
-
-## Data Limitations
-
-- Historical sample data.
-- No temporal sequence of customer transactions.
-- Potential missing or inconsistent values.
-- Observed associations do not establish causation.
+The historical sample is not a live transaction stream. Observed associations do not establish causation, and the original data does not supply verified future revenue losses or retention intervention costs.

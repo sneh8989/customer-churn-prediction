@@ -1,2 +1,2 @@
-total_customers,churned_customers,retained_customers,churn_rate_pct,avg_monthly_charges,avg_tenure_months
-7043,1869,5174,26.54,64.76,32.37
+total_customers
+7043
